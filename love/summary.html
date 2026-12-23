@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TikTok Shop - สรุปรายรับรายเดือน (เจ้าของร้าน)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="index.html" class="logo">TikTok Shop</a>
+        <nav class="nav-links summary-nav-links">
+            <a href="index.html" class="nav-link">หน้าแรก</a>
+            <a href="topup.html" class="nav-link">เติมเงิน</a>
+            <a href="orders.html" class="nav-link">ประวัติการซื้อ</a>
+            <a href="summary.html" class="nav-link summary-active-link">สรุปรายรับ</a>
+            <a href="topup.html" class="wallet-pill">Wallet: <span id="navBalance">฿0</span></a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="owner-header">
+            <div>
+                <h2 class="owner-title">สรุปรายรับรายเดือน (เจ้าของร้าน)</h2>
+                <p class="owner-subtitle">คำนวณอัตโนมัติจากคำสั่งซื้อในเครื่อง (tiktokOrders)</p>
+            </div>
+            <div class="owner-controls">
+                <select id="monthFilter" onchange="renderSummary()">
+                    <option value="all">ทุกเดือน</option>
+                </select>
+                <button type="button" class="owner-btn-csv" onclick="exportCSV()">ดาวน์โหลด CSV</button>
+                <button type="button" class="owner-btn-demo" onclick="seedDemoOrders()">+ ข้อมูลตัวอย่าง</button>
+            </div>
+        </div>
+
+        <div class="owner-kpi-grid">
+            <div class="owner-kpi-card">
+                <div class="owner-kpi-label">รายรับรวม (เดือนที่เลือก)</div>
+                <div class="owner-kpi-value" id="kpiRevenue">฿0</div>
+            </div>
+            <div class="owner-kpi-card kpi-cyan">
+                <div class="owner-kpi-label">จำนวนออเดอร์</div>
+                <div class="owner-kpi-value" id="kpiOrders">0</div>
+            </div>
+            <div class="owner-kpi-card kpi-purple">
+                <div class="owner-kpi-label">จำนวนสินค้าที่ขายได้</div>
+                <div class="owner-kpi-value" id="kpiItems">0 ชิ้น</div>
+            </div>
+            <div class="owner-kpi-card kpi-green">
+                <div class="owner-kpi-label">เฉลี่ยต่อออเดอร์</div>
+                <div class="owner-kpi-value" id="kpiAvg">฿0</div>
+            </div>
+        </div>
+
+        <div class="owner-two-col">
+            <section class="owner-panel">
+                <h3>ยอดรายรับแยกตามเดือน</h3>
+                <div id="monthlyChart"></div>
+            </section>
+            <section class="owner-panel">
+                <h3>สินค้าทำรายรับสูงสุด</h3>
+                <div id="topProducts"></div>
+            </section>
+        </div>
+
+        <section class="owner-panel">
+            <h3>รายการคำสั่งซื้อในเดือนที่เลือก</h3>
+            <div class="owner-table-wrap">
+                <table class="owner-table">
+                    <thead>
+                        <tr>
+                            <th>รหัสออเดอร์</th>
+                            <th>วันที่-เวลา</th>
+                            <th>รายการสินค้า</th>
+                            <th>วิธีชำระ</th>
+                            <th>สถานะ</th>
+                            <th>ยอดรวม</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="owner-footer">
+        <p>© 2026 TikTok Shop Demo Project - Owner Revenue Summary</p>
+    </footer>
+
+    <script>
+        const WALLET_KEY = 'tiktokWallet';
+        const ORDERS_KEY = 'tiktokOrders';
+
+        function syncWallet() {
+            const bal = Number(localStorage.getItem(WALLET_KEY) || 0);
+            document.getElementById('navBalance').innerText = '฿' + bal.toLocaleString('th-TH');
+        }
+
+        function getOrders() {
+            try {
+                return JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function getMonthKey(order) {
+            if (order.monthKey) return order.monthKey;
+            const dateStr = order.date || '';
+            const match = dateStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+            if (match) {
+                let year = Number(match[3]);
+                if (year > 2400) year -= 543;
+                const month = match[2].padStart(2, '0');
+                return `${year}-${month}`;
+            }
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthLabel(key) {
+            const [y, m] = key.split('-');
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${months[Number(m) - 1] || m} ${Number(y) + 543}`;
+        }
+
+        function populateMonthFilter(orders) {
+            const select = document.getElementById('monthFilter');
+            const currentVal = select.value || 'all';
+            const keys = [...new Set(orders.map(getMonthKey))].sort().reverse();
+
+            select.innerHTML = '<option value="all">ทุกเดือน</option>' +
+                keys.map(k => `<option value="${k}">${formatMonthLabel(k)}</option>`).join('');
+
+            if (keys.includes(currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function renderSummary() {
+            const allOrders = getOrders();
+            populateMonthFilter(allOrders);
+
+            const selectedMonth = document.getElementById('monthFilter').value;
+            const filtered = selectedMonth === 'all'
+                ? allOrders
+                : allOrders.filter(o => getMonthKey(o) === selectedMonth);
+
+            const totalRevenue = filtered.reduce((sum, o) => sum + Number(o.total || 0), 0);
+            const orderCount = filtered.length;
+            const itemCount = filtered.reduce((sum, o) => sum + (Array.isArray(o.items) ? o.items.length : 0), 0);
+            const avgOrder = orderCount > 0 ? Math.round(totalRevenue / orderCount) : 0;
+
+            document.getElementById('kpiRevenue').innerText = '฿' + totalRevenue.toLocaleString('th-TH');
+            document.getElementById('kpiOrders').innerText = orderCount.toLocaleString('th-TH');
+            document.getElementById('kpiItems').innerText = itemCount.toLocaleString('th-TH') + ' ชิ้น';
+            document.getElementById('kpiAvg').innerText = '฿' + avgOrder.toLocaleString('th-TH');
+
+            const monthlyTotals = {};
+            allOrders.forEach(o => {
+                const k = getMonthKey(o);
+                monthlyTotals[k] = (monthlyTotals[k] || 0) + Number(o.total || 0);
+            });
+            const mKeys = Object.keys(monthlyTotals).sort();
+            const maxMonthly = Math.max(...Object.values(monthlyTotals), 1);
+
+            const chartEl = document.getElementById('monthlyChart');
+            if (mKeys.length === 0) {
+                chartEl.innerHTML = '<div class="owner-empty">ยังไม่มีข้อมูลรายรับ</div>';
+            } else {
+                chartEl.innerHTML = mKeys.map(k => {
+                    const val = monthlyTotals[k];
+                    const pct = (val / maxMonthly) * 100;
+                    return `
+                        <div class="owner-bar-row">
+                            <div class="owner-bar-label">
+                                <span>${formatMonthLabel(k)}</span>
+                                <strong>฿${val.toLocaleString('th-TH')}</strong>
+                            </div>
+                            <div class="owner-bar-track">
+                                <div class="owner-bar-fill" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const productStats = {};
+            filtered.forEach(o => {
+                (o.items || []).forEach(item => {
+                    if (!productStats[item.name]) {
+                        productStats[item.name] = { qty: 0, revenue: 0 };
+                    }
+                    productStats[item.name].qty += 1;
+                    productStats[item.name].revenue += Number(item.price || 0);
+                });
+            });
+            const topList = Object.entries(productStats).sort((a, b) => b[1].revenue - a[1].revenue);
+            const maxProdRev = topList.length > 0 ? topList[0][1].revenue : 1;
+
+            const topEl = document.getElementById('topProducts');
+            if (topList.length === 0) {
+                topEl.innerHTML = '<div class="owner-empty">ยังไม่มีข้อมูลสินค้าในเดือนนี้</div>';
+            } else {
+                topEl.innerHTML = topList.map(([name, st]) => {
+                    const pct = (st.revenue / maxProdRev) * 100;
+                    return `
+                        <div class="owner-bar-row">
+                            <div class="owner-bar-label">
+                                <span>${name} (${st.qty} ชิ้น)</span>
+                                <strong>฿${st.revenue.toLocaleString('th-TH')}</strong>
+                            </div>
+                            <div class="owner-bar-track">
+                                <div class="owner-bar-fill owner-bar-product" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const tbody = document.getElementById('ordersTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="owner-empty">ไม่พบรายการคำสั่งซื้อในเดือนที่เลือก</td></tr>';
+            } else {
+                tbody.innerHTML = filtered.map(o => {
+                    const itemNames = (o.items || []).map(i => i.name).join(', ');
+                    return `
+                        <tr>
+                            <td><strong>${o.id}</strong></td>
+                            <td>${o.date || '-'}</td>
+                            <td class="owner-order-items">${itemNames || '-'}</td>
+                            <td>${o.method || 'TikTok Wallet'}</td>
+                            <td><span class="owner-badge">${o.statusText || 'สำเร็จ'}</span></td>
+                            <td><strong>฿${Number(o.total || 0).toLocaleString('th-TH')}</strong></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function seedDemoOrders() {
+            const existing = getOrders();
+            const demo = [
+                {
+                    id: 'TT-901001',
+                    date: '15/10/2569 14:20:00',
+                    monthKey: '2026-10',
+                    status: 'shipping',
+                    statusText: 'จัดส่งแล้ว',
+                    method: 'TikTok Wallet',
+                    items: [
+                        { name: 'หูฟังไร้สาย Bluetooth 5.3 โทนพาสเทล', price: 299 },
+                        { name: 'เสื้อยืด Oversize สีชมพูพาสเทล', price: 159 }
+                    ],
+                    shipping: 0,
+                    total: 458
+                },
+                {
+                    id: 'TT-901002',
+                    date: '22/11/2569 09:45:00',
+                    monthKey: '2026-11',
+                    status: 'shipping',
+                    statusText: 'จัดส่งแล้ว',
+                    method: 'TikTok Wallet',
+                    items: [
+                        { name: 'คีย์บอร์ดเกมมิ่ง คีย์แคปสีพาสเทล', price: 590 },
+                        { name: 'พาวเวอร์แบงค์ 20000mAh ลายการ์ตูนน่ารัก', price: 450 }
+                    ],
+                    shipping: 0,
+                    total: 1040
+                },
+                {
+                    id: 'TT-901003',
+                    date: '20/12/2569 19:10:00',
+                    monthKey: '2026-12',
+                    status: 'shipping',
+                    statusText: 'กำลังจัดส่ง',
+                    method: 'TikTok Wallet',
+                    items: [
+                        { name: 'คีย์บอร์ดเกมมิ่ง คีย์แคปสีพาสเทล', price: 590 },
+                        { name: 'หูฟังไร้สาย Bluetooth 5.3 โทนพาสเทล', price: 299 }
+                    ],
+                    shipping: 0,
+                    total: 889
+                }
+            ];
+            localStorage.setItem(ORDERS_KEY, JSON.stringify([...demo, ...existing]));
+            renderSummary();
+            alert('เพิ่มข้อมูลตัวอย่างรายรับ 3 เดือนเรียบร้อยแล้วครับ');
+        }
+
+        function exportCSV() {
+            const selectedMonth = document.getElementById('monthFilter').value;
+            const allOrders = getOrders();
+            const filtered = selectedMonth === 'all'
+                ? allOrders
+                : allOrders.filter(o => getMonthKey(o) === selectedMonth);
+
+            if (filtered.length === 0) {
+                alert('ไม่มีข้อมูลสำหรับดาวน์โหลดครับ');
+                return;
+            }
+
+            let csv = '\uFEFFรหัสออเดอร์,วันที่,สินค้า,วิธีชำระ,สถานะ,ยอดรวม\n';
+            filtered.forEach(o => {
+                const items = (o.items || []).map(i => i.name).join(' | ').replace(/"/g, '""');
+                csv += `"${o.id}","${o.date || ''}","${items}","${o.method || 'TikTok Wallet'}","${o.statusText || 'สำเร็จ'}",${Number(o.total || 0)}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tiktok-revenue-${selectedMonth}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        syncWallet();
+        renderSummary();
+    </script>
+</body>
+</html>

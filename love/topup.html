@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เติมเงิน Wallet - TikTok Shop</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="index.html" class="logo">TikTok Shop</a>
+        <nav class="nav-links">
+            <a href="index.html" class="nav-link">หน้าแรก</a>
+            <a href="topup.html" class="nav-link active">เติมเงิน</a>
+            <a href="orders.html" class="nav-link">ประวัติการซื้อ</a>
+            <a href="topup.html" class="wallet-pill">Wallet: <span id="navBalance">฿0</span></a>
+            <span id="userArea"><a href="register.html" class="btn-register">สมัครสมาชิก</a></span>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1>เติมเงินเข้า TikTok Shop Wallet</h1>
+                <p>โอนไว ยอดอัปเดตทันที พร้อมใช้งานซื้อสินค้าและเก็บโค้ด</p>
+            </div>
+        </div>
+
+        <section class="wallet-banner">
+            <div>
+                <div class="wallet-label">ยอดเงินคงเหลือในกระเป๋า</div>
+                <div class="wallet-amount" id="walletBalance">฿0.00</div>
+                <div class="wallet-meta">บัญชี: <strong id="walletUser">ผู้เยี่ยมชม</strong> · สถานะพร้อมใช้งาน</div>
+            </div>
+            <div class="hero-actions">
+                <a href="orders.html" class="btn-outline-light">ดูประวัติการซื้อ</a>
+                <a href="index.html" class="btn-coupon">ไปช้อปเลย</a>
+            </div>
+        </section>
+
+        <div class="topup-layout">
+            <div>
+                <div class="card-panel">
+                    <h2>1. เลือกจำนวนเงินที่ต้องการเติม</h2>
+                    <div class="preset-grid" id="presetGrid">
+                        <button type="button" class="preset-btn" data-amt="100"><strong>฿100</strong><span>ฟรีค่าธรรมเนียม</span></button>
+                        <button type="button" class="preset-btn active" data-amt="300"><strong>฿300</strong><span>ยอดนิยม</span></button>
+                        <button type="button" class="preset-btn" data-amt="500"><strong>฿500</strong><span>โบนัสโค้ด</span></button>
+                        <button type="button" class="preset-btn" data-amt="1000"><strong>฿1,000</strong><span>คุ้มสุด</span></button>
+                        <button type="button" class="preset-btn" data-amt="2000"><strong>฿2,000</strong><span>สายช้อป</span></button>
+                        <button type="button" class="preset-btn" data-amt="5000"><strong>฿5,000</strong><span>VIP Wallet</span></button>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="customAmount">หรือระบุจำนวนเงินเอง (บาท, ขั้นต่ำ 20 บาท)</label>
+                        <input type="number" id="customAmount" min="20" step="1" value="300">
+                    </div>
+
+                    <h3 style="margin-top:18px;">2. เลือกช่องทางการชำระเงิน</h3>
+                    <div class="method-list" id="methodList">
+                        <div class="method-card active" data-method="PromptPay QR">
+                            <div class="m-title">PromptPay QR</div>
+                            <div class="m-sub">สแกนฟรีทุกธนาคาร</div>
+                        </div>
+                        <div class="method-card" data-method="Mobile Banking">
+                            <div class="m-title">Mobile Banking</div>
+                            <div class="m-sub">K PLUS / SCB / Krungthai</div>
+                        </div>
+                        <div class="method-card" data-method="TrueMoney">
+                            <div class="m-title">TrueMoney</div>
+                            <div class="m-sub">เชื่อมกระเป๋าอัตโนมัติ</div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-submit" onclick="confirmTopup()">ยืนยันการเติมเงินเข้า Wallet</button>
+                </div>
+
+                <div class="card-panel">
+                    <h3>ประวัติการเติมเงินล่าสุด</h3>
+                    <ul class="history-mini-list" id="topupHistory"></ul>
+                </div>
+            </div>
+
+            <aside class="card-panel qr-box">
+                <div style="font-size:12px; font-weight:700; color:#FE2C55; letter-spacing:0.6px;">INSTANT QR PAYMENT (DEMO)</div>
+                <h3 style="margin-top:6px;">สแกนเพื่อเติมเงิน</h3>
+                <div class="qr-frame" id="qrMatrix"></div>
+                <div style="font-size:24px; font-weight:800; color:#121212;" id="qrAmount">฿300.00</div>
+                <div style="font-size:13px; color:#666; margin:4px 0 14px;" id="qrMethod">ช่องทาง: PromptPay QR</div>
+                <button type="button" class="btn-secondary" style="width:100%;" onclick="renderQR()">รีเฟรช QR Code</button>
+            </aside>
+        </div>
+    </main>
+
+    <footer>© 2026 TikTok Shop Demo Project</footer>
+
+    <script>
+        const USER_KEY = 'tiktokUser';
+        const WALLET_KEY = 'tiktokWallet';
+        const TOPUP_KEY = 'tiktokTopups';
+
+        let selectedMethod = 'PromptPay QR';
+
+        function getBalance() {
+            return Number(localStorage.getItem(WALLET_KEY) || 0);
+        }
+
+        function formatMoney(num) {
+            return '฿' + Number(num).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function syncHeader() {
+            const bal = getBalance();
+            const user = localStorage.getItem(USER_KEY);
+            document.getElementById('navBalance').innerText = '฿' + bal.toLocaleString('th-TH');
+            document.getElementById('walletBalance').innerText = formatMoney(bal);
+            document.getElementById('walletUser').innerText = user || 'ผู้เยี่ยมชม';
+            if (user) {
+                document.getElementById('userArea').innerHTML = `
+                    <span style="font-size:13px;">สวัสดี, ${user}</span>
+                    <button class="btn-register" onclick="logout()">ออก</button>
+                `;
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem(USER_KEY);
+            location.reload();
+        }
+
+        function renderQR() {
+            const amt = Math.max(20, Number(document.getElementById('customAmount').value) || 0);
+            document.getElementById('qrAmount').innerText = formatMoney(amt);
+            document.getElementById('qrMethod').innerText = 'ช่องทาง: ' + selectedMethod;
+
+            const matrix = document.getElementById('qrMatrix');
+            matrix.innerHTML = '';
+            const seed = amt * 13 + selectedMethod.length * 7;
+            for (let i = 0; i < 49; i++) {
+                const cell = document.createElement('div');
+                const isCorner = (i < 3 || (i >= 7 && i < 10) || i >= 46);
+                const isCenter = i === 24;
+                cell.className = 'qr-cell' + (isCenter ? ' accent' : isCorner || ((i * 17 + seed) % 3 === 0) ? ' dark' : '');
+                matrix.appendChild(cell);
+            }
+        }
+
+        function renderTopupHistory() {
+            const listEl = document.getElementById('topupHistory');
+            const history = JSON.parse(localStorage.getItem(TOPUP_KEY) || '[]');
+            if (history.length === 0) {
+                listEl.innerHTML = '<li style="justify-content:center; color:#888;">ยังไม่มีประวัติการเติมเงิน</li>';
+                return;
+            }
+            listEl.innerHTML = history.slice(0, 6).map(h => `
+                <li>
+                    <div>
+                        <strong>${h.method}</strong>
+                        <div style="font-size:12px; color:#888;">${h.id} · ${h.date}</div>
+                    </div>
+                    <span class="amount-plus">+${formatMoney(h.amount)}</span>
+                </li>
+            `).join('');
+        }
+
+        function confirmTopup() {
+            const amt = Number(document.getElementById('customAmount').value);
+            if (!amt || amt < 20) {
+                alert('กรุณากรอกจำนวนเงินอย่างน้อย 20 บาทครับ');
+                return;
+            }
+
+            const newBal = getBalance() + amt;
+            localStorage.setItem(WALLET_KEY, String(newBal));
+
+            const history = JSON.parse(localStorage.getItem(TOPUP_KEY) || '[]');
+            history.unshift({
+                id: 'TOP-' + Math.floor(100000 + Math.random() * 900000),
+                amount: amt,
+                method: selectedMethod,
+                date: new Date().toLocaleString('th-TH')
+            });
+            localStorage.setItem(TOPUP_KEY, JSON.stringify(history));
+
+            syncHeader();
+            renderTopupHistory();
+            renderQR();
+            alert('เติมเงินสำเร็จ +' + formatMoney(amt) + ' เข้า Wallet แล้วครับ');
+        }
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('customAmount').value = btn.dataset.amt;
+                renderQR();
+            });
+        });
+
+        document.getElementById('customAmount').addEventListener('input', renderQR);
+
+        document.querySelectorAll('.method-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.method-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                selectedMethod = card.dataset.method;
+                renderQR();
+            });
+        });
+
+        syncHeader();
+        renderTopupHistory();
+        renderQR();
+    </script>
+</body>
+</html>

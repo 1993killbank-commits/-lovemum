@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TikTok Shop - หน้าแรก</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .product-thumb {
+            width: 100%;
+            height: 190px;
+            object-fit: cover;
+            display: block;
+            background: linear-gradient(135deg, #ffe4ec, #e0f7fa);
+        }
+        .product-fallback {
+            width: 100%;
+            height: 190px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 54px;
+            background: linear-gradient(135deg, #ffe4ec, #e0f7fa);
+        }
+    </style>
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="index.html" class="logo">TikTok Shop</a>
+        
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="ค้นหาสินค้าที่ต้องการ..." onkeyup="filterProducts()">
+            <button type="button" onclick="filterProducts()">ค้นหา</button>
+        </div>
+
+        <nav class="nav-links">
+            <a href="topup.html" class="nav-link">เติมเงิน</a>
+            <a href="orders.html" class="nav-link">ประวัติการซื้อ</a>
+            <a href="summary.html" class="nav-link">สรุปรายรับ</a>
+            <a href="topup.html" class="wallet-pill">Wallet: <span id="navBalance">฿0</span></a>
+            <button class="cart-btn" onclick="openCart()">ตะกร้า (<span id="cartCount">0</span>)</button>
+            <span id="userArea">
+                <a href="register.html" class="btn-register">สมัครสมาชิก</a>
+            </span>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h1>โปรโมชันสุดคุ้ม เฉพาะใน TikTok Shop</h1>
+        <p>เติมเงินเข้า Wallet ไว ช้อปจบในคลิกเดียว พร้อมเช็กประวัติการซื้อย้อนหลังได้ทันที</p>
+        <div class="hero-actions">
+            <a href="topup.html" class="btn-coupon">เติมเงินเข้า Wallet</a>
+            <a href="orders.html" class="btn-outline-light">ดูประวัติการซื้อ</a>
+        </div>
+    </section>
+
+    <main class="container">
+        <h2 class="section-title">สินค้าแนะนำวันนี้</h2>
+        <div class="product-grid" id="productGrid"></div>
+    </main>
+
+    <!-- หน้าต่างตะกร้าสินค้า -->
+    <div class="modal" id="cartModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>ตะกร้าสินค้าของคุณ</h3>
+                <button class="close-btn" onclick="closeCart()">×</button>
+            </div>
+            <ul class="cart-list" id="cartList"></ul>
+            <div class="cart-summary">
+                <div><span>ยอด Wallet คงเหลือ</span><strong id="modalWallet">฿0</strong></div>
+                <div class="cart-total"><span>ยอดรวมที่ต้องชำระ</span><span>฿<span id="cartTotal">0</span></span></div>
+            </div>
+            <button class="btn-submit" onclick="checkout()">ชำระเงินด้วย Wallet</button>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2026 TikTok Shop Demo Project</p>
+    </footer>
+
+    <script>
+        const WALLET_KEY = 'tiktokWallet';
+        const ORDERS_KEY = 'tiktokOrders';
+        const USER_KEY = 'tiktokUser';
+
+        const products = [
+            {
+                name: 'หูฟังไร้สาย Bluetooth 5.3 โทนพาสเทล',
+                price: 299,
+                sold: '1.2k',
+                stock: 45,
+                icon: '🎧',
+                imgUrl: 'https://i.etsystatic.com/6367628/r/il/87f0e4/7398457101/il_570xN.7398457101_jord.jpg'
+            },
+            {
+                name: 'คีย์บอร์ดเกมมิ่ง คีย์แคปสีพาสเทล',
+                price: 590,
+                sold: '850',
+                stock: 12,
+                icon: '⌨️',
+                imgUrl: 'https://i.etsystatic.com/20110637/r/il/678758/8854435054/il_fullxfull.8854435054_2arf.jpg'
+            },
+            {
+                name: 'เสื้อยืด Oversize สีชมพูพาสเทล',
+                price: 159,
+                sold: '3.4k',
+                stock: 98,
+                icon: '👕',
+                imgUrl: 'https://static.reserved.com/media/catalog/product/cache/1200/a4e40ebdc3e371adff845072e1c73f37/5/0/509GA-03X-010-1-1051195_2.jpg'
+            },
+            {
+                name: 'พาวเวอร์แบงค์ 20000mAh ลายการ์ตูนน่ารัก',
+                price: 450,
+                sold: '620',
+                stock: 20,
+                icon: '🔋',
+                imgUrl: 'https://tech.dhgate.com/wp-content/uploads/2026/09/dhgate-original-be5c7a7410b74d3843a9.png'
+            }
+        ];
+
+        let cart = [];
+
+        function getBalance() {
+            return Number(localStorage.getItem(WALLET_KEY) || 0);
+        }
+
+        function syncHeader() {
+            const bal = getBalance();
+            document.getElementById('navBalance').innerText = '฿' + bal.toLocaleString('th-TH');
+            document.getElementById('modalWallet').innerText = '฿' + bal.toLocaleString('th-TH');
+            const savedUser = localStorage.getItem(USER_KEY);
+            if (savedUser) {
+                document.getElementById('userArea').innerHTML = `
+                    <span style="font-size:13px;">สวัสดี, ${savedUser}</span>
+                    <button class="btn-register" onclick="logout()">ออก</button>
+                `;
+            }
+        }
+
+        function renderProducts(list) {
+            const grid = document.getElementById('productGrid');
+            if (list.length === 0) {
+                grid.innerHTML = '<p style="color:#777;">ไม่พบสินค้าที่ค้นหา</p>';
+                return;
+            }
+            grid.innerHTML = list.map(item => `
+                <div class="product-card">
+                    <img
+                        class="product-thumb"
+                        src="${item.imgUrl}"
+                        alt="${item.name}"
+                        onerror="this.outerHTML='<div class=\\'product-fallback\\'>${item.icon}</div>'"
+                    >
+                    <div class="product-info">
+                        <div>
+                            <h3 class="product-name">${item.name}</h3>
+                            <div class="product-price">฿${item.price}</div>
+                            <div class="product-sold">ขายแล้ว ${item.sold} ชิ้น | คงเหลือ ${item.stock}</div>
+                        </div>
+                        <button class="btn-buy" onclick="addToCart('${item.name.replace(/'/g, "\\'")}', ${item.price})">เพิ่มลงตะกร้า</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterProducts() {
+            const keyword = document.getElementById('searchInput').value.toLowerCase();
+            renderProducts(products.filter(p => p.name.toLowerCase().includes(keyword)));
+        }
+
+        function addToCart(name, price) {
+            cart.push({ name, price });
+            document.getElementById('cartCount').innerText = cart.length;
+        }
+
+        function openCart() {
+            syncHeader();
+            const list = document.getElementById('cartList');
+            const totalEl = document.getElementById('cartTotal');
+
+            if (cart.length === 0) {
+                list.innerHTML = '<li style="justify-content:center; color:#888;">ยังไม่มีสินค้าในตะกร้า</li>';
+                totalEl.innerText = '0';
+            } else {
+                const total = cart.reduce((s, i) => s + i.price, 0);
+                list.innerHTML = cart.map(item => `<li><span>${item.name}</span><span>฿${item.price}</span></li>`).join('');
+                totalEl.innerText = total;
+            }
+            document.getElementById('cartModal').style.display = 'flex';
+        }
+
+        function closeCart() {
+            document.getElementById('cartModal').style.display = 'none';
+        }
+
+        function checkout() {
+            if (cart.length === 0) {
+                alert('กรุณาเลือกสินค้าก่อนสั่งซื้อครับ');
+                return;
+            }
+            const total = cart.reduce((s, i) => s + i.price, 0);
+            const bal = getBalance();
+
+            if (bal < total) {
+                if (confirm('ยอด Wallet ไม่พอ (ขาดอีก ฿' + (total - bal) + ') ไปหน้าเติมเงินเลยไหมครับ?')) {
+                    window.location.href = 'topup.html';
+                }
+                return;
+            }
+
+            localStorage.setItem(WALLET_KEY, String(bal - total));
+
+            const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+            orders.unshift({
+                id: 'TT-' + Math.floor(100000 + Math.random() * 900000),
+                date: new Date().toLocaleString('th-TH'),
+                status: 'shipping',
+                statusText: 'กำลังจัดส่ง',
+                method: 'TikTok Wallet',
+                items: [...cart],
+                shipping: 0,
+                total
+            });
+            localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+
+            cart = [];
+            document.getElementById('cartCount').innerText = 0;
+            syncHeader();
+            closeCart();
+            alert('ชำระเงินสำเร็จ! บันทึกลงประวัติการซื้อแล้ว');
+        }
+
+        function logout() {
+            localStorage.removeItem(USER_KEY);
+            location.reload();
+        }
+
+        syncHeader();
+        renderProducts(products);
+    </script>
+</body>
+</html>

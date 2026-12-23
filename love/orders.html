@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ประวัติการซื้อ - TikTok Shop</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="index.html" class="logo">TikTok Shop</a>
+        <nav class="nav-links">
+            <a href="index.html" class="nav-link">หน้าแรก</a>
+            <a href="topup.html" class="nav-link">เติมเงิน</a>
+            <a href="orders.html" class="nav-link active">ประวัติการซื้อ</a>
+            <a href="topup.html" class="wallet-pill">Wallet: <span id="navBalance">฿0</span></a>
+            <span id="userArea"><a href="register.html" class="btn-register">สมัครสมาชิก</a></span>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="page-header">
+            <div>
+                <h1>ประวัติการซื้อของฉัน</h1>
+                <p>ตรวจสอบคำสั่งซื้อ สถานะการจัดส่ง และใบเสร็จรับเงินย้อนหลัง</p>
+            </div>
+            <a href="index.html" class="btn-coupon">เลือกซื้อสินค้าเพิ่ม</a>
+        </div>
+
+        <section class="stats-row">
+            <div class="stat-card">
+                <div class="s-label">คำสั่งซื้อทั้งหมด</div>
+                <div class="s-val" id="statCount">0</div>
+            </div>
+            <div class="stat-card pink">
+                <div class="s-label">ยอดใช้จ่ายสะสม</div>
+                <div class="s-val" id="statSpent">฿0</div>
+            </div>
+            <div class="stat-card cyan">
+                <div class="s-label">ยอด Wallet คงเหลือ</div>
+                <div class="s-val" id="statWallet">฿0</div>
+            </div>
+        </section>
+
+        <div class="filter-tabs" id="filterTabs">
+            <button class="tab-btn active" data-status="all">ทั้งหมด</button>
+            <button class="tab-btn" data-status="shipping">กำลังจัดส่ง</button>
+            <button class="tab-btn" data-status="done">สำเร็จแล้ว</button>
+        </div>
+
+        <div id="ordersContainer"></div>
+    </main>
+
+    <!-- Modal รายละเอียดบิล -->
+    <div class="modal" id="receiptModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>รายละเอียดคำสั่งซื้อ</h3>
+                <button class="close-btn" onclick="closeReceipt()">×</button>
+            </div>
+            <div id="receiptBody" style="font-size:14px; line-height:1.7;"></div>
+        </div>
+    </div>
+
+    <footer>© 2026 TikTok Shop Demo Project</footer>
+
+    <script>
+        const ORDERS_KEY = 'tiktokOrders';
+        const WALLET_KEY = 'tiktokWallet';
+        const USER_KEY = 'tiktokUser';
+        let currentFilter = 'all';
+
+        const defaultOrders = [
+            {
+                id: 'TT-20261218-01',
+                date: '18/12/2569 09:15',
+                status: 'shipping',
+                statusText: 'กำลังจัดส่ง',
+                method: 'TikTok Wallet',
+                items: [{ name: 'หูฟังไร้สาย Bluetooth 5.3 เสียงเบสแน่น', price: 299 }],
+                shipping: 0,
+                total: 299
+            },
+            {
+                id: 'TT-20261210-04',
+                date: '10/12/2569 19:42',
+                status: 'done',
+                statusText: 'สำเร็จแล้ว',
+                method: 'TikTok Wallet',
+                items: [{ name: 'เสื้อยืด Oversize ผ้าคอตตอน 100%', price: 159 }],
+                shipping: 0,
+                total: 159
+            }
+        ];
+
+        function loadOrders() {
+            const raw = localStorage.getItem(ORDERS_KEY);
+            if (!raw) {
+                localStorage.setItem(ORDERS_KEY, JSON.stringify(defaultOrders));
+                return defaultOrders;
+            }
+            return JSON.parse(raw);
+        }
+
+        function syncHeader() {
+            const bal = Number(localStorage.getItem(WALLET_KEY) || 0);
+            const user = localStorage.getItem(USER_KEY);
+            document.getElementById('navBalance').innerText = '฿' + bal.toLocaleString('th-TH');
+            document.getElementById('statWallet').innerText = '฿' + bal.toLocaleString('th-TH');
+            if (user) {
+                document.getElementById('userArea').innerHTML = `
+                    <span style="font-size:13px;">สวัสดี, ${user}</span>
+                    <button class="btn-register" onclick="logout()">ออก</button>
+                `;
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem(USER_KEY);
+            location.reload();
+        }
+
+        function renderOrders() {
+            const allOrders = loadOrders();
+            const totalSpent = allOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+            document.getElementById('statCount').innerText = allOrders.length;
+            document.getElementById('statSpent').innerText = '฿' + totalSpent.toLocaleString('th-TH');
+
+            const filtered = currentFilter === 'all'
+                ? allOrders
+                : allOrders.filter(o => o.status === currentFilter);
+
+            const box = document.getElementById('ordersContainer');
+            if (filtered.length === 0) {
+                box.innerHTML = '<div class="card-panel" style="text-align:center; color:#777;">ไม่มีคำสั่งซื้อในหมวดนี้</div>';
+                return;
+            }
+
+            box.innerHTML = filtered.map((o, idx) => `
+                <article class="order-card">
+                    <div class="order-top">
+                        <div>
+                            <span class="order-id">เลขที่ ${o.id}</span>
+                            <span class="order-date">${o.date}</span>
+                        </div>
+                        <span class="badge ${o.status}">${o.statusText}</span>
+                    </div>
+                    <div class="order-items">
+                        ${o.items.map(i => `
+                            <div class="order-item-row">
+                                <span>${i.name}</span>
+                                <strong>฿${Number(i.price).toLocaleString('th-TH')}</strong>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="order-bottom">
+                        <div class="order-total">ยอดชำระสุทธิ: ฿${Number(o.total).toLocaleString('th-TH')}</div>
+                        <button class="btn-secondary" onclick="openReceipt('${o.id}')">ดูใบเสร็จ</button>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        function openReceipt(id) {
+            const order = loadOrders().find(o => o.id === id);
+            if (!order) return;
+            document.getElementById('receiptBody').innerHTML = `
+                <p><strong>เลขที่คำสั่งซื้อ:</strong> ${order.id}</p>
+                <p><strong>วันที่สั่งซื้อ:</strong> ${order.date}</p>
+                <p><strong>ช่องทางชำระ:</strong> ${order.method || 'TikTok Wallet'}</p>
+                <p><strong>สถานะ:</strong> ${order.statusText}</p>
+                <hr style="margin:10px 0; border:none; border-top:1px solid #eee;">
+                ${order.items.map(i => `<div style="display:flex;justify-content:space-between;"><span>${i.name}</span><span>฿${i.price}</span></div>`).join('')}
+                <hr style="margin:10px 0; border:none; border-top:1px solid #eee;">
+                <div style="display:flex;justify-content:space-between;font-weight:800;color:#FE2C55;font-size:16px;">
+                    <span>รวมทั้งสิ้น</span><span>฿${order.total}</span>
+                </div>
+            `;
+            document.getElementById('receiptModal').style.display = 'flex';
+        }
+
+        function closeReceipt() {
+            document.getElementById('receiptModal').style.display = 'none';
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.status;
+                renderOrders();
+            });
+        });
+
+        syncHeader();
+        renderOrders();
+    </script>
+</body>
+</html>

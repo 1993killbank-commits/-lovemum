@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สมัครสมาชิก - TikTok Shop</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <a href="index.html" class="logo">TikTok Shop</a>
+        <nav class="nav-links">
+            <a href="index.html">กลับหน้าแรก</a>
+        </nav>
+    </header>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <h2>สมัครสมาชิกใหม่</h2>
+            <form id="registerForm">
+                <div class="form-group">
+                    <label for="username">ชื่อผู้ใช้ (Username)</label>
+                    <input type="text" id="username" placeholder="เช่น somchai_99" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">อีเมล หรือ เบอร์โทรศัพท์</label>
+                    <input type="text" id="email" placeholder="กรอกอีเมลหรือเบอร์โทร" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">รหัสผ่าน</label>
+                    <input type="password" id="password" placeholder="อย่างน้อย 6 ตัวอักษร" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirmPassword">ยืนยันรหัสผ่าน</label>
+                    <input type="password" id="confirmPassword" placeholder="กรอกรหัสผ่านอีกครั้ง" required>
+                </div>
+                <button type="submit" class="btn-submit">สมัครสมาชิก</button>
+            </form>
+            <div class="auth-footer">
+                มีบัญชีอยู่แล้ว? <a href="index.html">กลับหน้าแรก</a>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (password.length < 6) {
+                alert('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                alert('รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกันครับ');
+                return;
+            }
+
+            localStorage.setItem('tiktokUser', username);
+            alert('สมัครสมาชิกสำเร็จ! ยินดีต้อนรับ ' + username);
+            window.location.href = 'index.html';
+        });
+    </script>
+</body>
+</html>
